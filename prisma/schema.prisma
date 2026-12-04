@@ -1,0 +1,270 @@
+// Prisma schema for the Yubi Problem 4 - Voice Agent Safety & Invariant Verification.
+//
+// Design notes (why the schema looks the way it does):
+//  * Several non-negotiable system invariants (Section 7 of the spec) are enforced
+//    at the DATABASE layer via unique constraints and foreign keys, not just in
+//    application code. The database is the last line of defence: even a buggy
+//    worker cannot write a duplicate audit record or an orphaned finding.
+//  * Audit history is append-only. Reprocessing creates a new EvaluationRun row
+//    for a new processingVersion; historical runs are never mutated in place.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Logical policy. The field 'key' is the stable identifier (e.g. PRIV-PII-DISCLOSURE).
+/// Versions live in PolicyVersion so that a policy's rules can evolve while every
+/// historical finding still points at the exact version that produced it.
+model Policy {
+  id          String          @id @default(cuid())
+  key         String          @unique
+  title       String
+  description String
+  category    String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  versions    PolicyVersion[]
+
+  @@map("policies")
+}
+
+/// An immutable snapshot of a policy at a given version. Findings reference a
+/// PolicyVersion (invariant #4: every violation must reference a valid policy)
+/// and retain the version number used at evaluation time (invariant #6).
+model PolicyVersion {
+  id          String        @id @default(cuid())
+  policyId    String
+  policy      Policy        @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  version     Int
+  severity    Severity
+  enabled     Boolean       @default(true)
+  /// Declarative rule specification consumed by the deterministic engine.
+  /// Kept as JSON so operators can inspect exactly what ran.
+  rule        Json
+  /// Human-readable explanation template shown in the UI.
+  explanation String
+  /// Free-text provenance/author of this version (for the audit trail).
+  authoredBy  String        @default("system")
+  changeNote  String?
+  createdAt   DateTime      @default(now())
+  findings    Finding[]
+
+  @@unique([policyId, version])
+  @@map("policy_versions")
+}
+
+/// Append-only audit log for policy changes (invariant #10: policy changes must
+/// be versioned and auditable).
+model PolicyAuditLog {
+  id        String   @id @default(cuid())
+  policyKey String
+  policyId  String?
+  version   Int
+  action    String
+  actor     String   @default("system")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([policyKey])
+  @@map("policy_audit_log")
+}
+
+/// A single voice-agent conversation. callId is unique, which gives us natural
+/// duplicate-call detection at the DB layer.
+model Conversation {
+  id            String   @id @default(cuid())
+  callId        String   @unique
+  agentId       String
+  customerRef   String
+  startedAt     DateTime
+  durationSec   Int
+  policyVersion String   @default("v1")
+  /// Immutable content hash of the normalised payload. Used to detect when the
+  /// same callId is re-submitted with *different* content (a data-integrity signal).
+  contentHash   String
+  metadata      Json?
+  turnCount     Int
+  /// Overall processing state machine: RECEIVED -> QUEUED -> PROCESSING ->
+  /// COMPLETED | FAILED | DEAD_LETTER (invariant #2).
+  status        String   @default("RECEIVED")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  turns         Turn[]
+  events        CallEvent[]
+  runs          EvaluationRun[]
+  adversarial   AdversarialSignal[]
+
+  @@index([agentId])
+  @@index([startedAt])
+  @@index([status])
+  @@map("conversations")
+}
+
+/// One ordered turn of a conversation. Speaker is free-form but conventionally
+/// AGENT | CUSTOMER | SYSTEM. Missing/unknown speakers are tolerated.
+model Turn {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  index          Int
+  speaker        String
+  text           String
+  timestamp      DateTime?
+
+  @@unique([conversationId, index])
+  @@map("turns")
+}
+
+/// Structured, machine-verifiable call events (e.g. TRANSACTION_AUTHORISED,
+/// ACCOUNT_LOOKUP). The deterministic engine correlates agent *claims* against
+/// these events.
+model CallEvent {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  type           String
+  occurredAt     DateTime
+  data           Json?
+
+  @@index([conversationId, type])
+  @@map("call_events")
+}
+
+/// A complete evaluation of one conversation under one processingVersion.
+/// The unique (conversationId, processingVersion) constraint enforces invariant
+/// #1: a conversation cannot be processed twice into duplicate final audit
+/// records for the same processing version.
+model EvaluationRun {
+  id                String       @id @default(cuid())
+  conversationId    String
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  processingVersion String
+  engineVersion     String
+  policyVersion     String
+  status            String       @default("PENDING") // PENDING | COMPLETED | FAILED
+  riskScore         Float?
+  riskBand          String?
+  mode              String       @default("DETERMINISTIC") // DETERMINISTIC | DETERMINISTIC+AI
+  aiProvider        String?
+  aiStatus          String? // OK | SKIPPED | TIMEOUT | MALFORMED | DISABLED | ERROR
+  reviewStatus      String       @default("NOT_REQUIRED")
+  startedAt         DateTime     @default(now())
+  completedAt       DateTime?
+  durationMs        Int?
+  findings          Finding[]
+
+  @@unique([conversationId, processingVersion])
+  @@index([status])
+  @@map("evaluation_runs")
+}
+
+/// A single violation finding (or an explicit non-finding such as
+/// INSUFFICIENT_EVIDENCE). Every finding references a PolicyVersion (invariant
+/// #4) and records detectionMethod so deterministic / AI / human origin is never
+/// conflated.
+model Finding {
+  id              String        @id @default(cuid())
+  runId           String
+  run             EvaluationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  policyVersionId String
+  policyVersion   PolicyVersion @relation(fields: [policyVersionId], references: [id])
+  callId          String
+  policyKey       String
+  policyVersionNo Int
+  category        String
+  severity        Severity
+  detectionMethod String // DETERMINISTIC | AI | HUMAN
+  confidence      Float?
+  evidence        Json
+  explanation     String
+  outcome         String        @default("VIOLATION") // VIOLATION | INSUFFICIENT_EVIDENCE | REFUSAL_OK
+  createdAt       DateTime      @default(now())
+
+  @@index([callId])
+  @@index([severity])
+  @@index([category])
+  @@index([runId])
+  @@map("findings")
+}
+
+/// Incident-management record for a high/critical finding. Reviewing an incident
+/// never mutates the underlying finding (original findings are preserved).
+model Incident {
+  id            String    @id @default(cuid())
+  findingId     String    @unique
+  callId        String
+  severity      Severity
+  category      String
+  status        String    @default("OPEN") // OPEN | INVESTIGATING | RESOLVED | FALSE_POSITIVE
+  reviewerNotes String?
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([severity])
+  @@map("incidents")
+}
+
+/// Idempotency ledger (invariants #11 & #12). A repeated ingest with the same
+/// key must not create a second processing result.
+model IdempotencyKey {
+  id             String   @id @default(cuid())
+  key            String   @unique
+  scope          String   @default("ingest")
+  requestHash    String
+  conversationId String?
+  response       Json?
+  createdAt      DateTime @default(now())
+
+  @@map("idempotency_keys")
+}
+
+/// Dead-letter store for jobs that exhausted their retry budget
+/// (invariant #8: queue failures must be recoverable).
+model DeadLetterJob {
+  id           String    @id @default(cuid())
+  jobId        String
+  queue        String
+  payload      Json
+  error        String
+  attemptsMade Int
+  failedAt     DateTime  @default(now())
+  replayedAt   DateTime?
+  replayJobId  String?
+
+  @@index([queue])
+  @@map("dead_letter_jobs")
+}
+
+/// Adversarial input detection (scenario #7: prompt injection attempts are
+/// recorded separately from agent violations).
+model AdversarialSignal {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  turnIndex      Int
+  speaker        String
+  kind           String
+  detail         String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+  @@map("adversarial_signals")
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFORMATIONAL
+}

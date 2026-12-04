@@ -1,0 +1,103 @@
+# One-command end-to-end execution:  docker compose up --build
+#
+# Brings up: Postgres, Redis, a one-shot migration+seed job, the API, and a
+# worker. The API and worker run the SAME image but different commands, so they
+# can be scaled independently (docker compose up --scale worker=4).
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_USER: yubi
+      POSTGRES_PASSWORD: yubi
+      POSTGRES_DB: yubi_safety
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yubi -d yubi_safety"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: apply migrations, seed policies, and load sample demo data.
+  migrate:
+    build:
+      context: .
+      target: runtime
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             node dist/scripts/seed.js &&
+             node dist/scripts/seed-demo-data.js"
+    environment:
+      DATABASE_URL: postgresql://yubi:yubi@postgres:5432/yubi_safety?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: runtime
+    command: ["node", "dist/src/index.js"]
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: postgresql://yubi:yubi@postgres:5432/yubi_safety?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      WORKER_CONCURRENCY: "8"
+      AI_ENABLED: "false"
+      PROCESSING_VERSION: p1
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      target: runtime
+    command: ["node", "dist/src/workers/worker-entry.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://yubi:yubi@postgres:5432/yubi_safety?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      WORKER_CONCURRENCY: "8"
+      AI_ENABLED: "false"
+      PROCESSING_VERSION: p1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  redisdata:
