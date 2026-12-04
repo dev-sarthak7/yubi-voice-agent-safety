@@ -40,8 +40,8 @@ services:
       target: runtime
     command: >
       sh -c "npx prisma migrate deploy &&
-             node dist/scripts/seed.js &&
-             node dist/scripts/seed-demo-data.js"
+             node scripts/seed.js &&
+             node scripts/seed-demo-data.js"
     environment:
       DATABASE_URL: postgresql://yubi:yubi@postgres:5432/yubi_safety?schema=public
       REDIS_HOST: redis
@@ -57,7 +57,7 @@ services:
     build:
       context: .
       target: runtime
-    command: ["node", "dist/src/index.js"]
+    command: ["node", "src/index.js"]
     environment:
       NODE_ENV: production
       PORT: "4000"
@@ -81,7 +81,7 @@ services:
     build:
       context: .
       target: runtime
-    command: ["node", "dist/src/workers/worker-entry.js"]
+    command: ["node", "src/workers/worker-entry.js"]
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://yubi:yubi@postgres:5432/yubi_safety?schema=public

@@ -50,7 +50,7 @@ Trade-offs: append-only audit + versioned policies cost storage but guarantee tr
 ## 8. AI Assistance Audit Log
 Tools: ChatGPT (GPT-5) via Codex for scaffolding, code, tests and documentation. AI generated most module skeletons and the rule engine; AI proposed the two-layer precedence design and risk formulation.
 
-Flaw (reproduced): the AI-authored PII detector applied a numeric-length filter (<6 digits ⇒ skip) to ALL pattern kinds, so EMAIL matches were silently dropped and email PII was never detected. Found by the failing unit test "detects an email"; fixed by exempting non-numeric kinds; proven by tests/unit/pii.test.ts.
+Flaw (reproduced): the AI-authored PII detector applied a numeric-length filter (<6 digits ⇒ skip) to ALL pattern kinds, so EMAIL matches were silently dropped and email PII was never detected. Found by the failing unit test "detects an email"; fixed by exempting non-numeric kinds; proven by tests/unit/pii.test.js.
 
-Second flaw: initial risk saturation (60) placed a single CRITICAL finding (48.7) in the HIGH band, contradicting its severity. Found by output inspection; fixed by saturation 30 with a unit test asserting single-CRITICAL ⇒ CRITICAL band (tests/unit/risk.test.ts).
+Second flaw: initial risk saturation (60) placed a single CRITICAL finding (48.7) in the HIGH band, contradicting its severity. Found by output inspection; fixed by saturation 30 with a unit test asserting single-CRITICAL ⇒ CRITICAL band (tests/unit/risk.test.js).
 

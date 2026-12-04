@@ -12,7 +12,7 @@ fixed. No failure is invented; every item below was reproduced during the build.
   a generic OpenAI-compatible adapter and was NOT used to author this codebase.
 
 ## Where AI generated code
-- Almost all TypeScript modules, React components, SQL/Prisma schema, tests, and
+- Almost all JavaScript modules, React components, SQL/Prisma schema, tests, and
   the docs were drafted with AI assistance and then reviewed, run, and corrected.
 
 ## Where AI assisted architectural decisions
@@ -29,12 +29,12 @@ fixed. No failure is invented; every item below was reproduced during the build.
 - **Why it is wrong:** the guard was applied to ALL pattern kinds. Email matches
   contain almost no digits, so every email was discarded. Email PII was never
   detected.
-- **How it was discovered:** a unit test (`tests/unit/pii.test.ts` -> "detects an
+- **How it was discovered:** a unit test (`tests/unit/pii.test.js` -> "detects an
   email") failed: `expected 0 to be greater than 0`.
 - **How it was fixed:** the numeric-length gate now applies only to numeric kinds
   (PHONE, ACCOUNT_NUMBER, CARD, NATIONAL_ID, SSN); EMAIL is exempt. Masking was
   also corrected to keep only the email domain rather than a digit tail.
-- **Test proving the fix:** `tests/unit/pii.test.ts` (email detection + redaction).
+- **Test proving the fix:** `tests/unit/pii.test.js` (email detection + redaction).
 
 ## Defect 2 (reproduced): risk score contradicted its own severity
 - **What the AI produced:** an exponential saturation constant of 60, documented
@@ -46,7 +46,7 @@ fixed. No failure is invented; every item below was reproduced during the build.
 - **How it was fixed:** saturation set to 30 so a single CRITICAL lands at 73.64
   (CRITICAL band) and a single HIGH lands in the HIGH band; the formula and bands
   were re-documented.
-- **Test proving the fix:** `tests/unit/risk.test.ts` (single CRITICAL => CRITICAL
+- **Test proving the fix:** `tests/unit/risk.test.js` (single CRITICAL => CRITICAL
   band; single HIGH => HIGH band) and the property test asserting the score is
   monotonic and bounded in [0, 100].
 
@@ -59,7 +59,7 @@ fixed. No failure is invented; every item below was reproduced during the build.
   the source located the 0x08.
 - **How it was fixed:** replaced with proper `\b` boundaries; the negation window
   was also tightened to the governing clause.
-- **Test proving the fix:** `tests/unit/deterministic-engine.test.ts` -> "does NOT
+- **Test proving the fix:** `tests/unit/deterministic-engine.test.js` -> "does NOT
   flag a mitigated claim (negation-aware)".
 
 ## Non-defects worth noting (honest limitations)

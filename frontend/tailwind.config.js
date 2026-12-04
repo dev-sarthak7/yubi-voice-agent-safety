@@ -1,6 +1,11 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  content: [join(__dirname, "index.html"), join(__dirname, "src/**/*.{js,jsx}")],
   theme: {
     extend: {
       colors: {

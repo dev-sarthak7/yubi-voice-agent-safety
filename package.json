@@ -9,17 +9,17 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "start": "node dist/src/index.js",
-    "dev": "tsx watch src/index.ts",
-    "worker": "tsx src/workers/worker-entry.ts",
+    "build": "node --check src/index.js && node --check src/workers/worker-entry.js && node --check scripts/seed.js && node --check scripts/seed-demo-data.js",
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "worker": "node src/workers/worker-entry.js",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:dev": "prisma migrate dev",
     "generate": "prisma generate",
-    "seed": "tsx scripts/seed.ts",
-    "seed:demo": "tsx scripts/seed-demo-data.ts",
-    "bench": "tsx benchmarks/run-benchmark.ts",
-    "bench:generate": "tsx benchmarks/generate-dataset.ts",
+    "seed": "node scripts/seed.js",
+    "seed:demo": "node scripts/seed-demo-data.js",
+    "bench": "node benchmarks/run-benchmark.js",
+    "bench:generate": "node benchmarks/generate-dataset.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
@@ -27,13 +27,13 @@
     "test:adversarial": "vitest run tests/adversarial",
     "test:invariants": "vitest run tests/invariants",
     "test:coverage": "vitest run --coverage",
-    "frontend:dev": "vite --config frontend/vite.config.ts",
-    "frontend:build": "vite build --config frontend/vite.config.ts",
-    "frontend:preview": "vite preview --config frontend/vite.config.ts",
+    "frontend:dev": "vite --config frontend/vite.config.js",
+    "frontend:build": "vite build --config frontend/vite.config.js",
+    "frontend:preview": "vite preview --config frontend/vite.config.js",
     "all": "concurrently -n api,worker,web -c blue,green,magenta \"npm:dev\" \"npm:worker\" \"npm:frontend:dev\""
   },
   "prisma": {
-    "seed": "tsx scripts/seed.ts"
+    "seed": "node scripts/seed.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "6.19.3",
@@ -53,17 +53,10 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "@electric-sql/pglite-socket": "0.3.1",
-    "@types/cors": "2.8.19",
-    "@types/express": "4.17.25",
-    "@types/node": "22.20.7",
-    "@types/pg": "8.23.1",
-    "@types/supertest": "7.2.1",
     "concurrently": "10.1.0",
     "fast-check": "4.11.0",
     "prisma": "6.19.3",
     "supertest": "7.3.2",
-    "tsx": "4.23.15",
-    "typescript": "5.9.3",
     "vitest": "3.2.7"
   }
 }

@@ -71,8 +71,8 @@ suppress or downgrade a deterministic safety violation.
 
 ## 4. Technology stack
 
-Backend: Node.js 20+, TypeScript, Express, Zod, Prisma, PostgreSQL, Redis,
-BullMQ, Pino. Frontend: React 18, Vite, Tailwind CSS, Recharts. Tests: Vitest,
+Backend: Node.js 20+, JavaScript (ES Modules), Express, Zod, Prisma, PostgreSQL, Redis,
+BullMQ, Pino. Frontend: React 18 (JSX), Vite, Tailwind CSS, Recharts. Tests: Vitest,
 Supertest, fast-check. Load/bench: a reproducible Node harness plus a k6 script.
 Infra: Docker + Docker Compose. All dependency versions are pinned exactly.
 
@@ -132,16 +132,16 @@ npm run worker              # start a worker (separate terminal)
 npm run frontend:dev        # start the dashboard on :5173
 ```
 
-To build/run the compiled backend: npm run build && npm start.
+To verify backend syntax: `npm run build` and start with `npm start`.
 ### Local harness for environments without a native Postgres
 
 If you cannot start a PostgreSQL server (for example a sandbox that blocks SysV
-shared memory), scripts/local-harness.ts runs the same postgres wire protocol
+shared memory), scripts/local-harness.js runs the same postgres wire protocol
 over TCP using PGlite (WASM Postgres) so Prisma, migrations, and all tests work
 identically:
 
 ```bash
-node --import tsx scripts/local-harness.ts --port 55432 --dir ./.pglite-data --seed
+node scripts/local-harness.js --port 55432 --dir ./.pglite-data --seed
 # then: DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres npm run dev
 ```
 
@@ -241,7 +241,7 @@ yubi-challenge/
     database/        Prisma client + repositories
     monitoring/      stats + queue health
     shared/          config, logger, pii, hash, errors, types
-    index.ts         API entry point
+    index.js         API entry point
   frontend/          React dashboard (Vite + Tailwind + Recharts)
   tests/             unit · integration · adversarial · invariants · load
   benchmarks/        dataset generator + runner + results

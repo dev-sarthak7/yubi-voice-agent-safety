@@ -55,7 +55,7 @@ production guarantee.
 npm run bench -- --count 500 --concurrency 1 --label bench-c1
 npm run bench -- --count 500 --concurrency 4 --label bench-c4
 npm run bench -- --count 500 --concurrency 8 --label bench-c8
-npx tsx benchmarks/engine-microbench.ts     # pure-engine throughput
+node benchmarks/engine-microbench.js     # pure-engine throughput
 ```
 
 ## Summary of real vs simulated
