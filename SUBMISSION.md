@@ -2,7 +2,7 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 Candidate Name: Sarthak Satish Borekar
 Institution & Roll Identifier: VIT Bhopal University | 23BCE10568
 GitHub Repository Link: https://github.com/dev-sarthak7/yubi-voice-agent-safety
-Target Commit Hash: [To be filled before submission]
+Target Commit Hash: adf930a9aa8bd5f4bc161af544ae2d630a2b8209
 
 ## 1. Problem Definition
 Audit autonomous voice agents (target: 100,000 calls/day) against safety policies, classify violations by severity, and keep an immutable audit trail. Detection must not rely on brittle keyword matching, nor be delegated to an uncalibrated LLM. Evaluation is over structured transcripts and call events; no audio transcription is implemented.
@@ -48,7 +48,7 @@ In isolation the pure engine evaluates ~36,000 conversations/s over 20,000 conve
 Trade-offs: append-only audit + versioned policies cost storage but guarantee traceability; a denormalised risk score speeds dashboards; the PGlite harness serialises DB access (test-only). At 10× scale the bottlenecks are the single Postgres writer and ingest write amplification; remediation is read replicas + daily partitioning, a COPY-based bulk-ingest path, and a Redis Stream backpressure gate.
 
 ## 8. AI Assistance Audit Log
-Tools: ChatGPT (GPT-5) via Codex for scaffolding, code, tests and documentation. AI generated most module skeletons and the rule engine; AI proposed the two-layer precedence design and risk formulation.
+Tools: ChatGPT (GPT-5) via Codex (scaffolding, engine, tests, docs) and Antigravity (Gemini) (audit, bug fixes, verification). AI generated most module skeletons and the rule engine; AI proposed the two-layer precedence design and risk formulation.
 
 Flaw (reproduced): the AI-authored PII detector applied a numeric-length filter (<6 digits ⇒ skip) to ALL pattern kinds, so EMAIL matches were silently dropped and email PII was never detected. Found by the failing unit test "detects an email"; fixed by exempting non-numeric kinds; proven by tests/unit/pii.test.js.
 

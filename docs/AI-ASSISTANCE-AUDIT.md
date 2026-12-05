@@ -8,8 +8,11 @@ fixed. No failure is invented; every item below was reproduced during the build.
 - **ChatGPT (GPT-5) through the Codex agent** — used for repository scaffolding,
   writing module skeletons, the deterministic rule engine, tests, the React
   dashboard, Docker/compose, and documentation.
-- No other LLM/API was used to generate code. The contextual-evaluation layer is
-  a generic OpenAI-compatible adapter and was NOT used to author this codebase.
+- **Antigravity (Gemini)** — used for end-to-end audit, fixing the worker
+  Docker healthcheck, API 400/404 error semantics, email PII redaction,
+  `REDIS_URL` support, Dead-letter replay UI, and test verification.
+- The contextual-evaluation layer is a generic OpenAI-compatible adapter and was
+  NOT used to author this codebase.
 
 ## Where AI generated code
 - Almost all JavaScript modules, React components, SQL/Prisma schema, tests, and
