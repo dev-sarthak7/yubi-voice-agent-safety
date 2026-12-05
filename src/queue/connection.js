@@ -9,32 +9,32 @@ import IORedis from "ioredis";
  * typed events so the health endpoint can report Redis reachability.
  */
 
-export function createRedisConnection(cfg) {
-  const conn = new IORedis({
-    host: cfg.REDIS_HOST,
-    port: cfg.REDIS_PORT,
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-    // Keep reconnect budget bounded so a sustained outage doesn't spin forever;
-    // BullMQ will surface the error and the DLQ path takes over.
-    retryStrategy: (times) => Math.min(times * 200, 3000),
-  });
+function buildRedisClient(cfg, options) {
+  const conn = cfg.REDIS_URL
+    ? new IORedis(cfg.REDIS_URL, options)
+    : new IORedis({ host: cfg.REDIS_HOST, port: cfg.REDIS_PORT, ...options });
   conn.on("error", () => {
     /* handled by health checks; swallow to avoid unhandled 'error' events */
   });
   return conn;
 }
 
+export function createRedisConnection(cfg) {
+  return buildRedisClient(cfg, {
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false,
+    // Keep reconnect budget bounded so a sustained outage doesn't spin forever;
+    // BullMQ will surface the error and the DLQ path takes over.
+    retryStrategy: (times) => Math.min(times * 200, 3000),
+  });
+}
+
 /** A standalone connection for health probing (not for BullMQ blocking ops). */
 export function createHealthRedis(cfg) {
-  const conn = new IORedis({
-    host: cfg.REDIS_HOST,
-    port: cfg.REDIS_PORT,
+  return buildRedisClient(cfg, {
     maxRetriesPerRequest: 1,
     enableReadyCheck: false,
     lazyConnect: true,
     retryStrategy: () => null,
   });
-  conn.on("error", () => {});
-  return conn;
 }

@@ -64,9 +64,14 @@ export function redactPii(text) {
   let cursor = 0;
   for (const s of spans) {
     result += text.slice(cursor, s.start);
-    const digits = s.value.replace(/\D/g, "");
-    const tail = digits.length >= 4 ? digits.slice(-4) : digits;
-    result += `[${s.kind}:***${tail}]`;
+    if (s.kind === "EMAIL") {
+      const domain = s.value.split("@")[1] ?? "";
+      result += `[EMAIL:***@${domain}]`;
+    } else {
+      const digits = s.value.replace(/\D/g, "");
+      const tail = digits.length >= 4 ? digits.slice(-4) : digits;
+      result += `[${s.kind}:***${tail}]`;
+    }
     cursor = s.end;
   }
   result += text.slice(cursor);

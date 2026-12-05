@@ -17,6 +17,8 @@ process.env.QUEUE_NAME = "evaluation-test";
 import { testDatabaseUrl } from "./port-file.js";
 if (!(process.env.TEST_USE_EXTERNAL_DB === "1" && process.env.DATABASE_URL)) {
   process.env.DATABASE_URL = testDatabaseUrl();
+  // Single-threaded PGlite WASM engine requires serialised pool access.
+  process.env.DB_POOL_MAX = "1";
 }
 process.env.REDIS_HOST = process.env.REDIS_HOST ?? "127.0.0.1";
 process.env.REDIS_PORT = process.env.REDIS_PORT ?? "6379";

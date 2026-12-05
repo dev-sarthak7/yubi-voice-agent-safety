@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { rank } from "../../evaluation/risk/severity.js";
+import { NotFoundError } from "../../shared/errors.js";
 
 /**
  * Audit repository: persists EvaluationRun + Findings + Incident records.
@@ -133,14 +134,21 @@ export class AuditRepository {
 
   async updateIncident(id, data) {
     const reviewed = data.status && ["RESOLVED", "FALSE_POSITIVE"].includes(data.status);
-    return this.prisma.incident.update({
-      where: { id },
-      data: {
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.reviewerNotes !== undefined ? { reviewerNotes: data.reviewerNotes } : {}),
-        ...(data.reviewedBy ? { reviewedBy: data.reviewedBy } : {}),
-        ...(reviewed ? { reviewedAt: new Date() } : {}),
-      },
-    });
+    try {
+      return await this.prisma.incident.update({
+        where: { id },
+        data: {
+          ...(data.status ? { status: data.status } : {}),
+          ...(data.reviewerNotes !== undefined ? { reviewerNotes: data.reviewerNotes } : {}),
+          ...(data.reviewedBy ? { reviewedBy: data.reviewedBy } : {}),
+          ...(reviewed ? { reviewedAt: new Date() } : {}),
+        },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+        throw new NotFoundError(`incident ${id} not found`);
+      }
+      throw err;
+    }
   }
 }

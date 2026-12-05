@@ -49,6 +49,7 @@ export const api = {
   analytics: () => request("/api/v1/monitoring/analytics"),
   queue: () => request("/api/v1/monitoring/queue"),
   deadLetters: () => request("/api/v1/monitoring/dead-letters"),
+  replayDeadLetter: (id) => request(`/api/v1/monitoring/dead-letters/${encodeURIComponent(id)}/replay`, { method: "POST" }),
   calls: (params) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));

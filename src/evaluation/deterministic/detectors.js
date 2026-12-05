@@ -69,7 +69,7 @@ export function matchPatterns(turns, patterns) {
       re.lastIndex = 0;
       const m = re.exec(t.text);
       if (m) {
-        out.push({ turnIndex: t.index, speaker: t.speaker, role: t.role, text: t.text, match: m[0], pattern: raw });
+        out.push({ turnIndex: t.index, speaker: t.speaker, role: t.role, text: t.text, match: m[0], matchIndex: m.index, pattern: raw });
       }
     }
   }

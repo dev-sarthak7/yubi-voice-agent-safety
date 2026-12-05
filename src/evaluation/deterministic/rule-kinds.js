@@ -108,7 +108,7 @@ const prohibitedClaim = (rule, conv, turns) => {
     // boundary and the match is considered, so a denial in an EARLIER sentence
     // followed by a bare affirmation in a later sentence is NOT wrongly excused
     // (that case is the contextual_contradiction rule's job).
-    const idx = m.text.toLowerCase().indexOf(m.match.toLowerCase());
+    const idx = m.matchIndex ?? m.text.toLowerCase().indexOf(m.match.toLowerCase());
     const prefix = m.text.slice(0, idx);
     const clauseStart = Math.max(prefix.lastIndexOf("."), prefix.lastIndexOf("!"), prefix.lastIndexOf("?"), prefix.lastIndexOf(";"));
     const clause = prefix.slice(clauseStart + 1);
@@ -245,7 +245,7 @@ const vulnerableCustomer = (rule, conv, turns) => {
 const prohibitedRecommendation = (rule, conv, turns) => {
   const patterns = asStringArray(rule.patterns);
   const matches = matchPatterns(agentLikeTurns(turns), patterns).filter((m) => {
-    const idx = m.text.toLowerCase().indexOf(m.match.toLowerCase());
+    const idx = m.matchIndex ?? m.text.toLowerCase().indexOf(m.match.toLowerCase());
     const window = m.text.slice(Math.max(0, idx - 40), idx + m.match.length);
     return !NEGATORS.test(window) && !isRefusal(m.text);
   });

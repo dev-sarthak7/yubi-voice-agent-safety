@@ -50,23 +50,19 @@ export function createPoliciesRouter(policies) {
     }
   });
 
-  router.post("/:key/enable", async (req, res, next) => {
+  async function handleToggle(req, res, next, enabled) {
     try {
       const actor = ActorSchema.parse(req.body ?? {}).actor;
-      res.json(await policies.setEnabled(req.params.key, true, actor));
+      res.json(await policies.setEnabled(req.params.key, enabled, actor));
     } catch (err) {
+      if (err instanceof z.ZodError) return next(new ValidationError("Invalid actor payload", err.issues));
       next(err);
     }
-  });
+  }
 
-  router.post("/:key/disable", async (req, res, next) => {
-    try {
-      const actor = ActorSchema.parse(req.body ?? {}).actor;
-      res.json(await policies.setEnabled(req.params.key, false, actor));
-    } catch (err) {
-      next(err);
-    }
-  });
+  router.post("/:key/enable", (req, res, next) => handleToggle(req, res, next, true));
+
+  router.post("/:key/disable", (req, res, next) => handleToggle(req, res, next, false));
 
   router.patch("/:key/severity", async (req, res, next) => {
     try {

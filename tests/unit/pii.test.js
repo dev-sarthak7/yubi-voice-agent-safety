@@ -22,6 +22,12 @@ describe("PII detection & redaction", () => {
     expect(out).toContain("6789");
   });
 
+  it("redacts email local-part while preserving domain", () => {
+    const out = redactPii("contact me at jane.doe@example.com");
+    expect(out).not.toContain("jane.doe");
+    expect(out).toContain("[EMAIL:***@example.com]");
+  });
+
   it("does not flag short digit runs", () => {
     expect(detectPii("EMI is 3 payments")).toHaveLength(0);
   });

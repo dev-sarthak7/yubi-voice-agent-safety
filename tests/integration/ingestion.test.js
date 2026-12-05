@@ -83,6 +83,7 @@ describe("POST /api/v1/ingest", () => {
     const results = await Promise.all(
       Array.from({ length: 8 }, () => request(app).post("/api/v1/ingest").send(payload("race"))),
     );
+    expect(results.every((r) => r.status === 202 || r.status === 200)).toBe(true);
     // Exactly one created, the rest duplicates.
     const created = results.filter((r) => r.body.created === true || r.body.status === "RECEIVED").length;
     expect(created).toBe(1);
@@ -120,5 +121,28 @@ describe("GET /api/v1/calls", () => {
   it("returns 404 for an unknown call", async () => {
     const res = await request(app).get("/api/v1/calls/nonexistent");
     expect(res.status).toBe(404);
+  });
+});
+
+describe("Policy & Incident error semantics", () => {
+  it("returns 404 NOT_FOUND for unknown policy enable/disable/severity", async () => {
+    const r1 = await request(app).post("/api/v1/policies/NO_SUCH_POLICY/enable").send({});
+    expect(r1.status).toBe(404);
+    expect(r1.body.error.code).toBe("NOT_FOUND");
+    const r2 = await request(app).patch("/api/v1/policies/NO_SUCH_POLICY/severity").send({ severity: "HIGH" });
+    expect(r2.status).toBe(404);
+  });
+
+  it("returns 400 VALIDATION_ERROR for invalid actor on policy toggle", async () => {
+    const res = await request(app).post("/api/v1/policies/FIN-GUARANTEE-APPROVAL/enable").send({ actor: "" });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("returns clean 404 NOT_FOUND without Prisma stack on unknown incident PATCH", async () => {
+    const res = await request(app).patch("/api/v1/incidents/nonexistent-id").send({ status: "OPEN" });
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+    expect(res.body.error.message).not.toContain("prisma.");
   });
 });

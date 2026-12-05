@@ -42,8 +42,19 @@ export function createApp(deps) {
 
   app.disable("x-powered-by");
 
-  // Security middleware.
-  app.use(helmet());
+  // Security middleware. Disable upgrade-insecure-requests and HSTS because
+  // the container serves plain HTTP directly (put TLS termination in front).
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+          "upgrade-insecure-requests": null,
+        },
+      },
+      strictTransportSecurity: false,
+    }),
+  );
 
   app.use(
     cors({

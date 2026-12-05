@@ -7,6 +7,7 @@ import { getConfig } from "../src/shared/config.js";
 import { createRedisConnection } from "../src/queue/connection.js";
 import { createEvaluationQueue, evaluationQueueName } from "../src/queue/queues.js";
 import { processEvaluationJob } from "../src/workers/processor.js";
+import { buildProvider } from "../src/evaluation/contextual/factory.js";
 import { seedPolicies } from "../scripts/seed.js";
 import { generateDataset } from "./dataset.js";
 
@@ -51,6 +52,7 @@ async function main() {
   await seedPolicies(prisma);
 
   // Clean any prior benchmark data so runs are independent and reproducible.
+  await prisma.$executeRawUnsafe("DELETE FROM incidents WHERE \"callId\" LIKE 'bench-%'");
   await prisma.$executeRawUnsafe("DELETE FROM findings WHERE \"callId\" LIKE 'bench-%'");
   await prisma.$executeRawUnsafe("DELETE FROM evaluation_runs WHERE \"policyVersion\" = 'bench'");
   await prisma.$executeRawUnsafe("DELETE FROM conversations WHERE \"callId\" LIKE 'bench-%'");
@@ -103,12 +105,23 @@ async function main() {
   }
 
   // ---- Processing phase ----
+  const builtAi = useAi ? buildProvider({ ...cfg, AI_ENABLED: true }) : null;
+  const contextual = builtAi
+    ? {
+        enabled: builtAi.enabled,
+        provider: builtAi.provider,
+        model: builtAi.model,
+        timeoutMs: cfg.AI_TIMEOUT_MS,
+        maxRetries: cfg.AI_MAX_RETRIES,
+      }
+    : undefined;
+
   const completedAt = new Map();
   const expected = dataset.length;
   const worker = new Worker(
     evaluationQueueName(),
     async (job) => {
-      const res = await processEvaluationJob(job, { prisma, cfg });
+      const res = await processEvaluationJob(job, { prisma, cfg, contextual });
       completedAt.set(job.data.callId, performance.now());
       return res;
     },
@@ -136,15 +149,20 @@ async function main() {
 
   const violations = await prisma.finding.count({ where: { callId: { startsWith: "bench-" } } });
 
+  const redisInfo = await connection.info("server").catch(() => "");
+  const redisVerMatch = redisInfo.match(/redis_version:([^\r\n]+)/);
+  const redisLabel = redisVerMatch ? `redis ${redisVerMatch[1]}` : "redis (unknown)";
+  const isPglite = cfg.DATABASE_URL.includes("55432") || cfg.DATABASE_URL.includes("pglite");
+
   const result = {
     label,
     generatedAt: new Date().toISOString(),
     environment: {
       node: process.version,
       platform: process.platform + " " + process.arch,
-      database: "postgres via PGlite-over-TCP harness (local); real Postgres in docker compose",
-      redis: "redis 7.4.2 (built from source)",
-      mode: useAi ? "DETERMINISTIC+AI" : "DETERMINISTIC",
+      database: isPglite ? "postgres via PGlite-over-TCP harness" : "postgresql",
+      redis: redisLabel,
+      mode: contextual?.enabled ? "DETERMINISTIC+AI" : "DETERMINISTIC",
     },
     config: { workerConcurrency: concurrency, datasetSize: count, avgTurns: 10 },
     ingestion: {
@@ -177,6 +195,7 @@ async function main() {
 
   await queue.close();
   connection.disconnect();
+  await prisma.$disconnect();
   await disconnectPrisma();
 }
 

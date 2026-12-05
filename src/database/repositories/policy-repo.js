@@ -1,4 +1,5 @@
 import { assertSeverity } from "../../evaluation/risk/severity.js";
+import { NotFoundError } from "../../shared/errors.js";
 
 /**
  * Policy repository.
@@ -104,9 +105,9 @@ export class PolicyRepository {
   /** Toggle enabled state by creating a NEW version (never mutate history). */
   async setEnabled(policyKey, enabled, actor) {
     const policy = await this.getByKey(policyKey);
-    if (!policy) throw new Error(`unknown policy ${policyKey}`);
+    if (!policy) throw new NotFoundError(`unknown policy ${policyKey}`);
     const latest = policy.versions[0];
-    if (!latest) throw new Error(`policy ${policyKey} has no versions`);
+    if (!latest) throw new NotFoundError(`policy ${policyKey} has no versions`);
     return this.createVersion({
       policyKey,
       category: policy.category,
@@ -124,9 +125,9 @@ export class PolicyRepository {
   /** Change severity by creating a NEW version. */
   async setSeverity(policyKey, severity, actor) {
     const policy = await this.getByKey(policyKey);
-    if (!policy) throw new Error(`unknown policy ${policyKey}`);
+    if (!policy) throw new NotFoundError(`unknown policy ${policyKey}`);
     const latest = policy.versions[0];
-    if (!latest) throw new Error(`policy ${policyKey} has no versions`);
+    if (!latest) throw new NotFoundError(`policy ${policyKey} has no versions`);
     return this.createVersion({
       policyKey,
       category: policy.category,

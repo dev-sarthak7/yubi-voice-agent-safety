@@ -97,6 +97,18 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "import('node:fs').then(fs=>{if(!fs.readFileSync('/proc/1/cmdline','utf8').includes('worker-entry.js'))process.exit(1);return import('ioredis')}).then(({default:R})=>{const opts={maxRetriesPerRequest:1,retryStrategy:()=>null};const r=process.env.REDIS_URL?new R(process.env.REDIS_URL,opts):new R({host:process.env.REDIS_HOST||'127.0.0.1',port:Number(process.env.REDIS_PORT||6379),...opts});return r.ping().then(p=>{r.disconnect();process.exit(p==='PONG'?0:1)})}).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
 
 volumes:
   pgdata:
